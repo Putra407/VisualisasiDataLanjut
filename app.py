@@ -810,7 +810,7 @@ with col_p4:
         st.warning("Data tidak cukup untuk menampilkan hubungan pada tahun terpilih.")
     else:
         r_pearson = df_p4[x_col].corr(df_p4[y_col], method="pearson")
-        r_spearman = df_p4[x_col].corr(df_p4[y_col], method="spearman")
+        r_spearman = df_p4[x_col].rank().corr(df_p4[y_col].rank())
 
         arah = (
             "negatif kuat" if r_pearson <= -0.6
