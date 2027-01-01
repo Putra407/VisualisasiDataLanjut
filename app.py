@@ -318,23 +318,25 @@ st.divider()
 # -----------------------------------------------------------------------------
 # BARIS 1: P1 (Ikhtisar & Seleksi Terkoordinasi) + P2 (Perbandingan & Tren)
 # -----------------------------------------------------------------------------
-col_p1, col_p2 = st.columns([1.0, 1.15], gap="large")
+PLOT_CONFIG = {"displayModeBar": False}
+
+col_p1, col_p2 = st.columns([1.0, 1.15], gap="medium")
 
 with col_p1:
-    h_left, h_right = st.columns([3.2, 1.2])
-    with h_left:
-        st.subheader(f"P1 · Peringkat & Jarak dari Median ({selected_year})")
-    with h_right:
-        if st.button("Reset ke Indonesia", use_container_width=True):
-            st.session_state["selected_country"] = "Indonesia"
-            st.session_state["last_p1_click"] = None
-            st.session_state["p1_key_ver"] += 1
-            st.rerun()
-
-    st.caption(
-        f"**Interaksi terkoordinasi:** Klik titik negara mana saja di P1 untuk memperbarui P2, P3, dan P4 sekaligus. "
-        f"Saat ini fokus: **{selected_country}** · Satuan: **{unit_mode}**."
-    )
+    st.markdown(f"#### P1 · Peringkat & Jarak dari Median ({selected_year})")
+    c_cap, c_btn = st.columns([3.0, 1.3])
+    with c_cap:
+        st.caption(
+            f"Klik titik negara di P1 untuk memperbarui P2, P3, dan P4 sekaligus. "
+            f"Fokus: **{selected_country}**."
+        )
+    with c_btn:
+        if selected_country != "Indonesia":
+            if st.button("Reset: Indonesia", use_container_width=True):
+                st.session_state["selected_country"] = "Indonesia"
+                st.session_state["last_p1_click"] = None
+                st.session_state["p1_key_ver"] += 1
+                st.rerun()
 
     if df_p1_plot.empty:
         st.warning(f"Tidak ada data valid untuk {active_label} pada tahun {selected_year}.")
@@ -355,12 +357,26 @@ with col_p1:
                 )
             )
 
+        x_max = df_p1_plot[active_col].max()
+        x_min = min(0, df_p1_plot[active_col].min())
+
         dot_colors = [
             COLOR_SELECTED if c == selected_country else COLOR_ASEAN
             for c in df_p1_plot["country"]
         ]
-        dot_sizes = [14 if c == selected_country else 11 for c in df_p1_plot["country"]]
+        dot_sizes = [13 if c == selected_country else 10 for c in df_p1_plot["country"]]
         diffs = df_p1_plot[active_col] - median_region
+
+        # Posisi teks adaptif: di kiri titik bila di bawah median & cukup ruang, supaya tidak menabrak garis median
+        text_pos = []
+        text_lbl = []
+        for v in df_p1_plot[active_col]:
+            if v < median_region and v > x_max * 0.22:
+                text_pos.append("middle left")
+                text_lbl.append(f"{fmt_num(v, 1)} ")
+            else:
+                text_pos.append("middle right")
+                text_lbl.append(f" {fmt_num(v, 1)}")
 
         fig_p1.add_trace(
             go.Scatter(
@@ -368,9 +384,10 @@ with col_p1:
                 y=df_p1_plot["country"],
                 mode="markers+text",
                 marker=dict(color=dot_colors, size=dot_sizes, line=dict(color="white", width=1.2)),
-                text=[f" {fmt_num(v, 1)}" for v in df_p1_plot[active_col]],
-                textposition="middle right",
-                textfont=dict(size=11, color="#1E293B"),
+                text=text_lbl,
+                textposition=text_pos,
+                textfont=dict(size=11, color="#334155"),
+                cliponaxis=False,
                 customdata=np.stack([diffs], axis=-1),
                 hovertemplate=(
                     "<b>%{y}</b><br>"
@@ -385,23 +402,34 @@ with col_p1:
         fig_p1.add_vline(
             x=median_region,
             line_dash="dash",
-            line_color=COLOR_MEDIAN,
-            line_width=1.8,
-            annotation_text=f"Median: {fmt_num(median_region, 1)}",
-            annotation_position="top",
-            annotation_font=dict(size=11, color=COLOR_MEDIAN),
+            line_color="#475569",
+            line_width=1.5,
+        )
+        fig_p1.add_annotation(
+            x=median_region,
+            y=1.06,
+            yref="paper",
+            text=f"Median: {fmt_num(median_region, 1)}",
+            showarrow=False,
+            font=dict(size=11, color="#0F172A"),
+            bgcolor="#F1F5F9",
+            borderpad=3,
         )
 
-        x_max = df_p1_plot[active_col].max()
-        x_min = min(0, df_p1_plot[active_col].min())
         fig_p1.update_layout(
-            height=max(390, 28 * len(df_p1_plot) + 90),
-            margin=dict(l=10, r=55, t=35, b=40),
+            height=max(390, 30 * len(df_p1_plot) + 95),
+            margin=dict(l=10, r=45, t=42, b=45),
             xaxis_title=active_label,
             yaxis_title="",
-            xaxis=dict(range=[x_min, x_max * 1.15], showgrid=True, gridcolor="#E2E8F0"),
+            xaxis=dict(
+                range=[x_min, x_max * 1.24],
+                showgrid=True,
+                gridcolor="#F1F5F9",
+                zeroline=False,
+            ),
             yaxis=dict(showgrid=False),
-            plot_bgcolor="white",
+            plot_bgcolor="rgba(0,0,0,0)",
+            paper_bgcolor="rgba(0,0,0,0)",
             hovermode="closest",
             clickmode="event+select",
         )
@@ -412,6 +440,7 @@ with col_p1:
             on_select="rerun",
             selection_mode="points",
             use_container_width=True,
+            config=PLOT_CONFIG,
         )
 
     if missing_countries and region_isos is not None:
@@ -421,13 +450,13 @@ with col_p1:
         )
 
 with col_p2:
-    st.subheader(f"P2 · Perbandingan & Tren ({year_range[0]}–{year_range[1]})")
+    st.markdown(f"#### P2 · Perbandingan & Tren ({year_range[0]}–{year_range[1]})")
 
     p2_mode = st.radio(
         "Mode tampilan P2",
         options=[
-            "Fokus Negara Terpilih vs Median Lainnya",
-            "Deteksi Kenaikan 2 Tahun Berturut-turut",
+            "Fokus vs Median Lainnya",
+            "Naik 2 Tahun Berturut-turut",
         ],
         horizontal=True,
         label_visibility="collapsed",
@@ -435,7 +464,7 @@ with col_p2:
 
     df_p2 = df_region[df_region["year"].between(year_range[0], year_range[1])].copy()
 
-    if p2_mode == "Fokus Negara Terpilih vs Median Lainnya":
+    if p2_mode == "Fokus vs Median Lainnya":
         if pd.notna(sel_val) and pd.notna(median_others):
             posisi = (
                 "lebih rendah"
@@ -444,7 +473,7 @@ with col_p2:
             )
             st.caption(
                 f"Pada **{selected_year}**, **{selected_country}** ({fmt_num(sel_val)} {active_unit}) "
-                f"**{posisi}** daripada median negara {region_name.split(' (')[0]} lainnya "
+                f"**{posisi}** daripada median {region_name.split(' (')[0]} lainnya "
                 f"({fmt_num(median_others)} {active_unit}, selisih {fmt_num(sel_val - median_others)})."
             )
         else:
@@ -494,7 +523,7 @@ with col_p2:
                 x=med_others_ts["year"],
                 y=med_others_ts["median_others"],
                 mode="lines+markers",
-                line=dict(color=COLOR_MEDIAN, width=2.2, dash="dash"),
+                line=dict(color="#334155", width=2.2, dash="dash"),
                 marker=dict(size=5),
                 connectgaps=False,
                 name="Median kawasan lainnya",
@@ -507,7 +536,7 @@ with col_p2:
                 x=sel_ts["year"],
                 y=sel_ts[active_col],
                 mode="lines+markers",
-                line=dict(color=COLOR_SELECTED, width=3.2),
+                line=dict(color=COLOR_SELECTED, width=3.0),
                 marker=dict(size=7),
                 connectgaps=False,
                 name=selected_country,
@@ -559,9 +588,9 @@ with col_p2:
                     mode="lines+markers" if is_rising else "lines",
                     line=dict(
                         color=COLOR_ALERT if is_rising else "#CBD5E1",
-                        width=3.0 if is_rising else 1.4,
+                        width=2.8 if is_rising else 1.3,
                     ),
-                    marker=dict(size=7) if is_rising else None,
+                    marker=dict(size=6) if is_rising else None,
                     connectgaps=False,
                     name=c_name,
                     showlegend=is_rising,
@@ -583,14 +612,14 @@ with col_p2:
             x0=y_prev2,
             x1=y_curr,
             fillcolor="#FEE2E2",
-            opacity=0.25,
+            opacity=0.3,
             line_width=0,
             annotation_text=f"Jendela {y_prev2}–{y_curr}",
             annotation_position="top left",
             annotation_font=dict(size=10, color="#991B1B"),
         )
 
-    if year_range[1] == 2025 and p2_mode == "Fokus Negara Terpilih vs Median Lainnya":
+    if year_range[1] == 2025 and p2_mode == "Fokus vs Median Lainnya":
         fig_p2.add_vrect(
             x0=2024.5,
             x1=2025.2,
@@ -603,27 +632,30 @@ with col_p2:
         )
 
     fig_p2.update_layout(
-        height=410,
-        margin=dict(l=10, r=70, t=25, b=40),
+        height=395,
+        margin=dict(l=10, r=65, t=35, b=45),
         xaxis_title="Tahun",
         yaxis_title=active_label,
-        xaxis=dict(dtick=1, showgrid=True, gridcolor="#F1F5F9"),
+        xaxis=dict(nticks=6, tickangle=0, showgrid=True, gridcolor="#F1F5F9"),
         yaxis=dict(showgrid=True, gridcolor="#E2E8F0"),
-        plot_bgcolor="white",
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
+        plot_bgcolor="rgba(0,0,0,0)",
+        paper_bgcolor="rgba(0,0,0,0)",
+        legend=dict(orientation="h", yanchor="bottom", y=1.03, xanchor="left", x=0),
         hovermode="x unified",
     )
-    st.plotly_chart(fig_p2, use_container_width=True)
+    st.plotly_chart(fig_p2, use_container_width=True, config=PLOT_CONFIG)
 
 st.divider()
 
 # -----------------------------------------------------------------------------
 # BARIS 2: P3 (Rincian & Audit Ambang Negara Terpilih) + P4 (Hubungan Global)
 # -----------------------------------------------------------------------------
-col_p3, col_p4 = st.columns([1.05, 1.1], gap="large")
+PLOT_CONFIG = {"displayModeBar": False}
+
+col_p3, col_p4 = st.columns([1.05, 1.1], gap="medium")
 
 with col_p3:
-    st.subheader(f"P3 · Rincian Tahunan & Audit Ambang — {selected_country}")
+    st.markdown(f"#### P3 · Rincian Tahunan & Audit Ambang — {selected_country}")
 
     tab_ambang, tab_bauran = st.tabs(["Audit Ambang Tahunan", "Bauran Listrik & Tabel Rinci"])
 
@@ -633,9 +665,10 @@ with col_p3:
         on="year",
         how="left",
     )
+    dtick_p3 = 1 if (year_range[1] - year_range[0]) <= 12 else 2
 
     with tab_ambang:
-        c_ind, c_thr = st.columns([1.4, 1.0])
+        c_ind, c_thr = st.columns([1.5, 1.0])
         with c_ind:
             p3_metric = st.selectbox(
                 "Indikator audit ambang",
@@ -668,13 +701,13 @@ with col_p3:
         missing_p3_years = df_sel_p3[df_sel_p3[p3_col].isna()]["year"].astype(int).tolist()
 
         if exceed_years:
-            st.markdown(
+            st.caption(
                 f"**Hasil audit ({year_range[0]}–{year_range[1]}):** **{selected_country}** melewati ambang "
                 f"**> {fmt_num(threshold, 1)} {p3_unit}** sebanyak **{len(exceed_years)} tahun**: "
                 f"**{', '.join(map(str, exceed_years))}**."
             )
         else:
-            st.markdown(
+            st.caption(
                 f"**Hasil audit ({year_range[0]}–{year_range[1]}):** **{selected_country}** tidak pernah melewati ambang "
                 f"**> {fmt_num(threshold, 1)} {p3_unit}** (0 tahun)."
             )
@@ -682,7 +715,7 @@ with col_p3:
         bar_colors = []
         for val in df_sel_p3[p3_col]:
             if pd.isna(val):
-                bar_colors.append("#E2E8F0")
+                bar_colors.append("rgba(0,0,0,0)")
             elif val > threshold:
                 bar_colors.append(COLOR_ALERT)
             else:
@@ -694,37 +727,61 @@ with col_p3:
                 x=df_sel_p3["year"],
                 y=df_sel_p3[p3_col],
                 marker_color=bar_colors,
-                text=[fmt_num(v, 1) if pd.notna(v) else "Hilang" for v in df_sel_p3[p3_col]],
+                text=[fmt_num(v, 1) if pd.notna(v) else "" for v in df_sel_p3[p3_col]],
                 textposition="outside",
-                textfont=dict(size=10),
+                textfont=dict(size=10, color="#334155"),
+                cliponaxis=False,
                 hovertemplate="Tahun %{x}<br>" + p3_metric + ": %{y:,.2f}<extra></extra>",
             )
         )
+
+        # Arsir tahun tanpa data agar jelas bukan bernilai nol
+        for my in missing_p3_years:
+            fig_p3.add_vrect(
+                x0=my - 0.4,
+                x1=my + 0.4,
+                fillcolor="#E2E8F0",
+                opacity=0.6,
+                line_width=0,
+                annotation_text="Hilang",
+                annotation_position="inside top",
+                annotation_font=dict(size=9, color="#64748B"),
+            )
+
         fig_p3.add_hline(
             y=threshold,
             line_dash="dash",
-            line_color=COLOR_MEDIAN,
-            line_width=1.8,
+            line_color="#475569",
+            line_width=1.5,
             annotation_text=f"Ambang: {fmt_num(threshold, 1)} {p3_unit}",
-            annotation_position="top left",
+            annotation_position="top right",
+            annotation_font=dict(size=10, color="#0F172A"),
         )
+
         ymax_p3 = max(
             df_sel_p3[p3_col].max(skipna=True) if df_sel_p3[p3_col].notna().any() else threshold,
             threshold,
         )
         fig_p3.update_layout(
-            height=340,
-            margin=dict(l=10, r=15, t=25, b=35),
-            xaxis=dict(title="Tahun", dtick=1),
-            yaxis=dict(title=p3_metric, range=[0, ymax_p3 * 1.18], showgrid=True, gridcolor="#E2E8F0"),
-            plot_bgcolor="white",
+            height=330,
+            margin=dict(l=10, r=15, t=30, b=40),
+            xaxis=dict(title="Tahun", dtick=dtick_p3, tickangle=0, showgrid=False),
+            yaxis=dict(
+                title=p3_metric,
+                range=[0, ymax_p3 * 1.22],
+                showgrid=True,
+                gridcolor="#E2E8F0",
+                zeroline=False,
+            ),
+            plot_bgcolor="rgba(0,0,0,0)",
+            paper_bgcolor="rgba(0,0,0,0)",
             showlegend=False,
         )
-        st.plotly_chart(fig_p3, use_container_width=True)
+        st.plotly_chart(fig_p3, use_container_width=True, config=PLOT_CONFIG)
 
         if missing_p3_years:
             st.caption(
-                f"Tahun tanpa data untuk {selected_country} (tidak diganti 0): "
+                f"Tahun tanpa data untuk {selected_country} (diarsir, tidak diganti 0): "
                 f"{', '.join(map(str, missing_p3_years))}."
             )
 
@@ -752,13 +809,14 @@ with col_p3:
         fig_mix.update_layout(
             barmode="stack",
             height=260,
-            margin=dict(l=10, r=10, t=25, b=30),
-            xaxis=dict(title="Tahun", dtick=1),
-            yaxis=dict(title="Pangsa Bauran (%)", range=[0, 105]),
-            plot_bgcolor="white",
+            margin=dict(l=10, r=10, t=40, b=35),
+            xaxis=dict(title="Tahun", dtick=dtick_p3, tickangle=0, showgrid=False),
+            yaxis=dict(title="Pangsa Bauran (%)", range=[0, 105], showgrid=True, gridcolor="#E2E8F0"),
+            plot_bgcolor="rgba(0,0,0,0)",
+            paper_bgcolor="rgba(0,0,0,0)",
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
         )
-        st.plotly_chart(fig_mix, use_container_width=True)
+        st.plotly_chart(fig_mix, use_container_width=True, config=PLOT_CONFIG)
 
         tbl = df_sel_p3[
             [
@@ -781,9 +839,9 @@ with col_p3:
         st.dataframe(tbl, use_container_width=True, hide_index=True, height=210)
 
 with col_p4:
-    st.subheader(f"P4 · Hubungan Antarvariabel Global ({selected_year})")
+    st.markdown(f"#### P4 · Hubungan Antarvariabel Global ({selected_year})")
 
-    c_x, c_log = st.columns([2.2, 1.0])
+    c_x, c_log = st.columns([2.2, 1.0], vertical_alignment="bottom")
     with c_x:
         x_choice = st.selectbox(
             "Variabel sumbu X",
@@ -819,9 +877,9 @@ with col_p4:
             else ("positif sedang" if r_pearson >= 0.3 else "sangat lemah / hampir tidak ada hubungan")))
         )
         st.caption(
-            f"**n = {len(df_p4)} negara ({selected_year})** · Korelasi Pearson **r = {fmt_num(r_pearson, 2)}**, "
+            f"**n = {len(df_p4)} negara ({selected_year})** · Pearson **r = {fmt_num(r_pearson, 2)}**, "
             f"Spearman **ρ = {fmt_num(r_spearman, 2)}** ({arah}). "
-            f"Titik biru = ASEAN · Oranye = **{selected_country}** (terpilih di P1)."
+            f"Biru = ASEAN · Oranye = **{selected_country}**."
         )
 
         df_other = df_p4[(~df_p4["is_asean"]) & (df_p4["country"] != selected_country)]
@@ -847,7 +905,7 @@ with col_p4:
                 x=df_asean_pts[x_col],
                 y=df_asean_pts[y_col],
                 mode="markers",
-                marker=dict(color=COLOR_ASEAN, size=10, line=dict(color="white", width=1)),
+                marker=dict(color=COLOR_ASEAN, size=9.5, line=dict(color="white", width=1)),
                 name="ASEAN",
                 text=df_asean_pts["country"],
                 hovertemplate="<b>%{text} (ASEAN)</b><br>" + x_label + ": %{x:,.1f}<br>" + y_label + ": %{y:,.1f}<extra></extra>",
@@ -860,11 +918,12 @@ with col_p4:
                     x=df_sel_pt[x_col],
                     y=df_sel_pt[y_col],
                     mode="markers+text",
-                    marker=dict(color=COLOR_SELECTED, size=14, line=dict(color="white", width=1.5)),
+                    marker=dict(color=COLOR_SELECTED, size=13, line=dict(color="white", width=1.5)),
                     text=df_sel_pt["country"],
                     textposition="top center",
-                    textfont=dict(size=12, color=COLOR_SELECTED),
-                    name=f"Terpilih ({selected_country})",
+                    textfont=dict(size=11, color=COLOR_SELECTED),
+                    cliponaxis=False,
+                    name=f"{selected_country}",
                     hovertemplate="<b>%{text} (Terpilih)</b><br>" + x_label + ": %{x:,.1f}<br>" + y_label + ": %{y:,.1f}<extra></extra>",
                 )
             )
@@ -878,21 +937,27 @@ with col_p4:
                     x=x_line,
                     y=y_line,
                     mode="lines",
-                    line=dict(color=COLOR_MEDIAN, width=1.6, dash="dot"),
-                    name="Garis tren linier",
+                    line=dict(color="#475569", width=1.5, dash="dot"),
+                    name="Tren linier",
                     hoverinfo="skip",
                 )
             )
 
         fig_p4.update_layout(
             height=410,
-            margin=dict(l=10, r=15, t=20, b=40),
+            margin=dict(l=10, r=15, t=35, b=45),
             xaxis_title=x_label + (" (skala log)" if use_log_x else ""),
             yaxis_title=y_label,
-            xaxis=dict(type="log" if use_log_x else "linear", showgrid=True, gridcolor="#F1F5F9"),
-            yaxis=dict(showgrid=True, gridcolor="#E2E8F0"),
-            plot_bgcolor="white",
+            xaxis=dict(
+                type="log" if use_log_x else "linear",
+                showgrid=True,
+                gridcolor="#F1F5F9",
+                zeroline=False,
+            ),
+            yaxis=dict(showgrid=True, gridcolor="#E2E8F0", zeroline=False),
+            plot_bgcolor="rgba(0,0,0,0)",
+            paper_bgcolor="rgba(0,0,0,0)",
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
             hovermode="closest",
         )
-        st.plotly_chart(fig_p4, use_container_width=True)
+        st.plotly_chart(fig_p4, use_container_width=True, config=PLOT_CONFIG)
