@@ -263,7 +263,7 @@ selected_country = st.session_state["selected_country"]
 # -----------------------------------------------------------------------------
 # Header & Strip Ringkasan Berpembanding
 # -----------------------------------------------------------------------------
-st.title("Pantau Dekarbonisasi Kelistrikan — ASEAN & Global")
+st.header("Pantau Dekarbonisasi Kelistrikan — ASEAN & Global")
 st.caption(
     "Aplikasi eksplorasi bagi Analis Perencanaan Transisi Energi (Ditjen EBTKE) · "
     "Sumber: Our World in Data — Energy Dataset (Ember & Energy Institute, 2000–2025)"
@@ -282,36 +282,36 @@ top_val = top_row[active_col].iloc[0] if not top_row.empty else np.nan
 
 m1, m2, m3 = st.columns(3)
 with m1:
-    diff_top = top_val - median_region if pd.notna(top_val) and pd.notna(median_region) else np.nan
-    st.metric(
-        label=f"Tertinggi di {region_name.split(' (')[0]} ({selected_year}) — {top_country}",
-        value=f"{fmt_num(top_val)} {active_unit}",
-        delta=f"{'+' if pd.notna(diff_top) and diff_top >= 0 else ''}{fmt_num(diff_top)} vs median kawasan ({fmt_num(median_region)})",
-        delta_color="inverse" if ind_meta["higher_is_worse"] else "normal",
-    )
+    with st.container(border=True):
+        diff_top = top_val - median_region if pd.notna(top_val) and pd.notna(median_region) else np.nan
+        tanda_top = "+" if pd.notna(diff_top) and diff_top >= 0 else ""
+        st.caption(f"Tertinggi di {region_name.split(' (')[0]} ({selected_year}) — **{top_country}**")
+        st.markdown(f"**{fmt_num(top_val)} {active_unit}**")
+        st.caption(f"{tanda_top}{fmt_num(diff_top)} {active_unit} dari median kawasan ({fmt_num(median_region)})")
+
 with m2:
-    diff_sel = sel_val - median_others if pd.notna(sel_val) and pd.notna(median_others) else np.nan
-    delta_txt = (
-        f"{'+' if diff_sel >= 0 else ''}{fmt_num(diff_sel)} vs median negara lain ({fmt_num(median_others)})"
-        if pd.notna(diff_sel)
-        else "Data negara terpilih hilang pada tahun ini"
-    )
-    st.metric(
-        label=f"Negara Terpilih: {selected_country} ({selected_year})",
-        value=f"{fmt_num(sel_val)} {active_unit}" if pd.notna(sel_val) else "Data hilang",
-        delta=delta_txt,
-        delta_color="inverse" if ind_meta["higher_is_worse"] else "normal",
-    )
+    with st.container(border=True):
+        diff_sel = sel_val - median_others if pd.notna(sel_val) and pd.notna(median_others) else np.nan
+        st.caption(f"Negara Terpilih: **{selected_country}** ({selected_year})")
+        if pd.notna(sel_val):
+            tanda_sel = "+" if diff_sel >= 0 else ""
+            st.markdown(f"**{fmt_num(sel_val)} {active_unit}**")
+            st.caption(f"{tanda_sel}{fmt_num(diff_sel)} {active_unit} dari median negara lain ({fmt_num(median_others)})")
+        else:
+            st.markdown("**Data hilang**")
+            st.caption("Tidak tersedia pada tahun ini (tidak diganti 0)")
+
 with m3:
-    total_exp = len(expected_countries)
-    filled_cnt = len(present_valid)
-    miss_cnt = len(missing_countries)
-    st.metric(
-        label=f"Kelengkapan Data {region_name.split(' (')[0]} ({selected_year})",
-        value=f"{filled_cnt} / {total_exp} negara",
-        delta=f"{miss_cnt} negara tanpa data (tidak diganti 0)" if miss_cnt > 0 else "Lengkap 100% (tidak ada data hilang)",
-        delta_color="inverse" if miss_cnt > 0 else "normal",
-    )
+    with st.container(border=True):
+        total_exp = len(expected_countries)
+        filled_cnt = len(present_valid)
+        miss_cnt = len(missing_countries)
+        st.caption(f"Kelengkapan Data {region_name.split(' (')[0]} ({selected_year})")
+        st.markdown(f"**{filled_cnt} / {total_exp} negara**")
+        if miss_cnt > 0:
+            st.caption(f"{miss_cnt} negara tanpa data (tidak diganti 0)")
+        else:
+            st.caption("Lengkap 100% (tidak ada data hilang)")
 
 st.divider()
 
